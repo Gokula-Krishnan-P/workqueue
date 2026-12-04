@@ -1,4 +1,3 @@
-
 package com.workquene.workquene;
 
 import org.springframework.boot.SpringApplication;

@@ -24,13 +24,25 @@ public class JobWorker {
     @Async
     public void processJob(Long jobId) {
 
-        Job job = jobRepository.findById(jobId)
-                .orElseThrow(() ->
-                        new RuntimeException("Job not found"));
+        Job job = jobRepository.findById(jobId).orElse(null);
+
+        if (job == null) {
+            System.err.println(
+                    "Cannot process job. Job not found: " + jobId
+            );
+            return;
+        }
+
+        // Only process jobs successfully claimed by the scheduler.
+        if (job.getStatus() != JobStatus.PROCESSING) {
+            System.out.println(
+                    "Skipping job " + jobId +
+                            " because its status is " + job.getStatus()
+            );
+            return;
+        }
 
         try {
-            job.setStatus(JobStatus.PROCESSING);
-            jobRepository.save(job);
 
             int attempt = job.getRetryCount() + 1;
 
@@ -39,67 +51,96 @@ public class JobWorker {
                             ", Attempt: " + attempt
             );
 
-            // Simulate job execution
+            // Simulate job execution.
             Thread.sleep(3000);
 
-            // Simulate failure for testing
+            // Simulate failure for testing.
             if (job.getPayload() != null &&
                     job.getPayload().contains("FAIL")) {
+
                 throw new RuntimeException(
-                        "Simulated job failure");
+                        "Simulated job failure"
+                );
             }
 
             job.setStatus(JobStatus.COMPLETED);
+            job.setFailureReason(null);
             job.setNextRetryAt(null);
+            job.setProcessingStartedAt(null);
 
             jobRepository.save(job);
 
             System.out.println(
-                    "Job completed: " + jobId);
+                    "Job completed successfully: " + jobId
+            );
 
         } catch (InterruptedException e) {
 
             Thread.currentThread().interrupt();
 
-            job.setStatus(JobStatus.FAILED);
-            jobRepository.save(job);
-
-            System.out.println(
-                    "Job interrupted: " + jobId);
+            handleFailure(job, "Job execution was interrupted");
 
         } catch (Exception e) {
 
-            job.setRetryCount(job.getRetryCount() + 1);
+            String reason = e.getMessage();
 
-            System.out.println(
-                    "Job failed: " + e.getMessage());
-
-            if (job.getRetryCount() >= MAX_ATTEMPTS) {
-
-                job.setStatus(JobStatus.FAILED);
-                job.setNextRetryAt(null);
-
-                System.out.println(
-                        "Maximum attempts reached: " + jobId);
-
-            } else {
-
-                long delaySeconds =
-                        5L * (1L << (job.getRetryCount() - 1));
-
-                job.setStatus(JobStatus.PENDING);
-
-                job.setNextRetryAt(
-                        LocalDateTime.now().plusSeconds(delaySeconds)
-                );
-
-                System.out.println(
-                        "Retry scheduled after " +
-                                delaySeconds + " seconds"
-                );
+            if (reason == null || reason.isBlank()) {
+                reason = e.getClass().getSimpleName();
             }
 
-            jobRepository.save(job);
+            handleFailure(job, reason);
         }
+    }
+
+    private void handleFailure(Job job, String reason) {
+
+        job.setRetryCount(job.getRetryCount() + 1);
+        job.setFailureReason(limitMessage(reason));
+        job.setProcessingStartedAt(null);
+
+        System.err.println(
+                "Job " + job.getId() +
+                        " failed: " + reason
+        );
+
+        if (job.getRetryCount() >= MAX_ATTEMPTS) {
+
+            job.setStatus(JobStatus.FAILED);
+            job.setNextRetryAt(null);
+
+            System.err.println(
+                    "Maximum attempts reached for job: " +
+                            job.getId()
+            );
+
+        } else {
+
+            long delaySeconds =
+                    5L * (1L << (job.getRetryCount() - 1));
+
+            job.setStatus(JobStatus.PENDING);
+
+            job.setNextRetryAt(
+                    LocalDateTime.now().plusSeconds(delaySeconds)
+            );
+
+            System.out.println(
+                    "Retry scheduled for job " + job.getId() +
+                            " after " + delaySeconds + " seconds"
+            );
+        }
+
+        jobRepository.save(job);
+    }
+
+    private String limitMessage(String message) {
+
+        int maxLength = 2000;
+
+        if (message.length() > maxLength) {
+            return message.substring(0, maxLength);
+        }
+
+        return message;
     }
 }

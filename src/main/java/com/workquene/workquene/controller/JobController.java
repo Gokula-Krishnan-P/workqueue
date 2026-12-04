@@ -1,8 +1,11 @@
 
 package com.workquene.workquene.controller;
 
+import com.workquene.workquene.dto.JobRequest;
 import com.workquene.workquene.entity.Job;
 import com.workquene.workquene.service.JobService;
+
+import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,16 +23,18 @@ public class JobController {
         this.jobService = jobService;
     }
 
-    // Submit a new job
     @PostMapping
-    public ResponseEntity<Job> submitJob(@RequestBody Job job) {
+    public ResponseEntity<Job> submitJob(
+            @Valid @RequestBody JobRequest request) {
 
-        Job savedJob = jobService.submitJob(job);
+        Job savedJob = jobService.submitJob(request);
 
-        return new ResponseEntity<>(savedJob, HttpStatus.CREATED);
+        return new ResponseEntity<>(
+                savedJob,
+                HttpStatus.CREATED
+        );
     }
 
-    // Get all jobs
     @GetMapping
     public ResponseEntity<List<Job>> getAllJobs() {
 
@@ -38,13 +43,12 @@ public class JobController {
         return ResponseEntity.ok(jobs);
     }
 
-    // Get job by ID
     @GetMapping("/{id}")
-    public ResponseEntity<Job> getJobById(@PathVariable Long id) {
+    public ResponseEntity<Job> getJobById(
+            @PathVariable Long id) {
 
-        return jobService.getJobById(id)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        Job job = jobService.getJobById(id);
+
+        return ResponseEntity.ok(job);
     }
 }
-

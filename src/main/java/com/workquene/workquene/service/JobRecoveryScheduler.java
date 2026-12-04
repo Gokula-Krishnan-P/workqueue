@@ -1,4 +1,3 @@
-
 package com.workquene.workquene.service;
 
 import com.workquene.workquene.entity.Job;
@@ -14,6 +13,9 @@ import java.util.List;
 @Service
 public class JobRecoveryScheduler {
 
+    private static final int MAX_ATTEMPTS = 3;
+    private static final int STUCK_TIMEOUT_SECONDS = 60;
+
     private final JobRepository jobRepository;
     private final JobWorker jobWorker;
 
@@ -27,6 +29,8 @@ public class JobRecoveryScheduler {
 
     @Scheduled(fixedDelay = 2000, initialDelay = 2000)
     public void recoverPendingJobs() {
+
+        recoverStuckJobs();
 
         List<Job> pendingJobs =
                 jobRepository.findByStatusAndNextRetryAtLessThanEqual(
@@ -45,10 +49,47 @@ public class JobRecoveryScheduler {
             if (claimed == 1) {
 
                 System.out.println(
-                        "Picked up job: " + job.getId());
+                        "Picked up job: " + job.getId()
+                );
 
                 jobWorker.processJob(job.getId());
             }
+        }
+    }
+
+    private void recoverStuckJobs() {
+
+        LocalDateTime now = LocalDateTime.now();
+
+        LocalDateTime cutoff =
+                now.minusSeconds(STUCK_TIMEOUT_SECONDS);
+
+        int recovered = jobRepository.recoverStuckJobs(
+                JobStatus.PROCESSING,
+                JobStatus.PENDING,
+                cutoff,
+                now,
+                MAX_ATTEMPTS - 1
+        );
+
+        int failed = jobRepository.failStuckJobs(
+                JobStatus.PROCESSING,
+                JobStatus.FAILED,
+                cutoff,
+                now,
+                MAX_ATTEMPTS - 1
+        );
+
+        if (recovered > 0) {
+            System.out.println(
+                    "Recovered stuck jobs: " + recovered
+            );
+        }
+
+        if (failed > 0) {
+            System.out.println(
+                    "Marked stuck jobs as FAILED: " + failed
+            );
         }
     }
 }

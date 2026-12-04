@@ -1,44 +1,45 @@
 
 package com.workquene.workquene.service;
 
+import com.workquene.workquene.dto.JobRequest;
 import com.workquene.workquene.entity.Job;
+import com.workquene.workquene.exception.ResourceNotFoundException;
 import com.workquene.workquene.repository.JobRepository;
 
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class JobService {
 
     private final JobRepository jobRepository;
-    private final JobWorker jobWorker;
 
-    public JobService(JobRepository jobRepository,
-                      JobWorker jobWorker) {
+    public JobService(JobRepository jobRepository) {
         this.jobRepository = jobRepository;
-        this.jobWorker = jobWorker;
     }
 
-    // Submit a job
-    public Job submitJob(Job job) {
+    public Job submitJob(JobRequest request) {
 
-        Job savedJob = jobRepository.save(job);
+        Job job = new Job();
 
-        // Send job to background worker
-        jobWorker.processJob(savedJob.getId());
+        job.setTaskName(request.getTaskName());
+        job.setPayload(request.getPayload());
 
-        return savedJob;
+        return jobRepository.save(job);
     }
 
-    // Retrieve all jobs
     public List<Job> getAllJobs() {
         return jobRepository.findAll();
     }
 
-    // Retrieve job by ID
-    public Optional<Job> getJobById(Long id) {
-        return jobRepository.findById(id);
+    public Job getJobById(Long id) {
+
+        return jobRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Job not found with ID: " + id
+                        )
+                );
     }
 }

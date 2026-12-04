@@ -26,6 +26,12 @@ public class Job {
 
     private LocalDateTime nextRetryAt;
 
+    @Column(name = "processing_started_at")
+    private LocalDateTime processingStartedAt;
+
+    @Column(columnDefinition = "TEXT")
+    private String failureReason;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
@@ -91,6 +97,23 @@ public class Job {
         this.nextRetryAt = nextRetryAt;
     }
 
+    public LocalDateTime getProcessingStartedAt() {
+        return processingStartedAt;
+    }
+
+    public void setProcessingStartedAt(
+            LocalDateTime processingStartedAt) {
+        this.processingStartedAt = processingStartedAt;
+    }
+
+    public String getFailureReason() {
+        return failureReason;
+    }
+
+    public void setFailureReason(String failureReason) {
+        this.failureReason = failureReason;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
@@ -99,3 +122,4 @@ public class Job {
         return updatedAt;
     }
 }
+
